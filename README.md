@@ -125,7 +125,7 @@ bibtex block below:
 
 ```bibtex
 @misc{gpytoolbox,
-  title = {{gptyoolbox}: A Python Geometry Processing Toolbox},
+  title = {{gpytoolbox}: A Python Geometry Processing Toolbox},
   author = {Silvia Sell\'{a}n and Oded Stein and others},
   note = {https://gpytoolbox.org/},
   year = {2023}
