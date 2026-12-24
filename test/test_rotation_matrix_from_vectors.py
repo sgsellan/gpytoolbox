@@ -51,7 +51,8 @@ class TestRotationMatrixFromVectors(unittest.TestCase):
             v = np.random.randn(2)
             R = gpy.rotation_matrix_from_vectors(u, v)
             # check that they are aligned in 2D
-            are_aligned = np.cross(v, R.dot(u))
+            Ru = R.dot(u)
+            are_aligned = v[0]*Ru[1] - v[1]*Ru[0]
             self.assertTrue(np.allclose(are_aligned, np.zeros(1), atol=1e-12))
             # normalize
             v = v/np.linalg.norm(v)
@@ -62,6 +63,21 @@ class TestRotationMatrixFromVectors(unittest.TestCase):
             v = -u
             R = gpy.rotation_matrix_from_vectors(u, v)
             self.assertTrue(np.allclose(R.dot(u), v, atol=1e-12))
+
+    def test_almost_parallel_and_almost_opposite(self):
+        np.random.seed(0)
+        for dim in (2, 3):
+            for i in range(2000):
+                u = np.random.randn(dim)
+                u = u/np.linalg.norm(u)
+                for sign in (1., -1.):
+                    for eps in (1e-6, 1e-9, 1e-12, 1e-15):
+                        v = sign*u + eps*np.random.randn(dim)
+                        v = v/np.linalg.norm(v)
+                        R = gpy.rotation_matrix_from_vectors(u, v)
+                        self.assertTrue(np.allclose(R.dot(u), v, atol=1e-12))
+                        self.assertTrue(np.allclose(R.T @ R, np.eye(dim), atol=1e-12))
+                        self.assertAlmostEqual(np.linalg.det(R), 1.)
 
 if __name__ == '__main__':
     unittest.main()

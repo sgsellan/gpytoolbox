@@ -40,33 +40,41 @@ def rotation_matrix_from_vectors(vec1, vec2):
     dim = len(a)
     assert dim == len(b)
 
-    # this is dimension agnostic even if it doesn't seem like it
-    v = np.cross(a, b).flatten()
-    if any(v): #if not all zeros then 
-        if dim==2:
-            theta = np.arccos(np.dot(a, b))
-            # with correct sign
-            if np.cross(a, b) < 0:
-                theta = -theta
-            R = np.array([[np.cos(theta), -np.sin(theta)], [np.sin(theta), np.cos(theta)]])
-            return R
-        else:
-            assert dim == 3
-            c = np.dot(a, b)
-            s = np.linalg.norm(v)
-            kmat = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
-            return np.eye(3) + kmat + kmat.dot(kmat) * ((1 - c) / (s ** 2))
+    c = np.dot(a, b)
+    if dim==2:
+        # The sine and cosine of the angle are all that is needed. np.cross
+        # does not accept two-dimensional vectors in newer NumPy versions, and
+        # arccos returns NaN when rounding pushes the cosine past 1.
+        s = a[0]*b[1] - a[1]*b[0]
+        n = np.hypot(c, s)
+        return np.array([[c, -s], [s, c]]) / n
+
+    assert dim == 3
+    if c >= 0:
+        return _rotation_from_reflections(a, b)
+
+    # For an obtuse angle, first rotate a onto -a by pi about the normal of
+    # the plane of a and b, then rotate -a onto b. Rodrigues' formula with the
+    # cross product as the axis loses accuracy when a and b are almost
+    # opposite, because the cross product is then mostly rounding error.
+    v = np.cross(a, b)
+    if np.linalg.norm(v) > 1e-8:
+        # make the axis orthogonal to a, so that a is mapped onto -a
+        axis = v - np.dot(v, a)*a
     else:
-        # is it a reflection?
-        R = np.eye(dim)
-        if np.dot(a, b) < 0:
-            if dim == 3:
-                # Rotate by pi about an axis perpendicular to a. Negating the
-                # identity in three dimensions would produce a reflection.
-                basis = np.eye(3)[np.argmin(np.abs(a))]
-                axis = np.cross(a, basis)
-                axis /= np.linalg.norm(axis)
-                R = 2 * np.outer(axis, axis) - R
-            else:
-                R = -R
-        return R
+        # The plane is not well defined, any axis perpendicular to a will do.
+        # Negating the identity in three dimensions would produce a reflection.
+        basis = np.eye(3)[np.argmin(np.abs(a))]
+        axis = np.cross(a, basis)
+    axis /= np.linalg.norm(axis)
+    half_turn = 2 * np.outer(axis, axis) - np.eye(3)
+    return _rotation_from_reflections(-a, b).dot(half_turn)
+
+
+def _rotation_from_reflections(a, b):
+    # Rotation that takes the unit vector a to the unit vector b, for an
+    # angle of at most pi/2. It is the reflection across the plane orthogonal
+    # to a, followed by the one across the plane orthogonal to a + b.
+    m = a + b
+    m = m / np.linalg.norm(m)
+    return np.eye(3) - 2*np.outer(a, a) - 2*np.outer(m, m) + 4*np.dot(m, a)*np.outer(m, a)
